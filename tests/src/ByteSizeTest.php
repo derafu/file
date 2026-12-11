@@ -31,6 +31,7 @@ final class ByteSizeTest extends TestCase
             'bytes with leading zeros' => ['007', 7],
             'biggest integer' => [(string) PHP_INT_MAX, PHP_INT_MAX],
             'size with a unit that fits' => ['9223372036854775k', 9223372036854775000],
+            'size with decimals that is the biggest integer' => ['9223372036854775.807k', PHP_INT_MAX],
             'decimal kilo' => ['2k', 2000],
             'binary kilo' => ['2ki', 2048],
             'decimal mega' => ['2m', 2000000],
@@ -82,6 +83,7 @@ final class ByteSizeTest extends TestCase
             'size that does not fit' => ['9223372036854775808'],
             'size with a unit that does not fit' => ['9223372036854776k'],
             'size with decimals that does not fit' => ['9223372036854775.9k'],
+            'size with decimals one above the biggest integer' => ['9223372036854775.808k'],
         ];
     }
 

@@ -45,6 +45,9 @@ jobs:
       - name: Run PHPUnit
         run: XDEBUG_MODE=coverage vendor/bin/phpunit --configuration=phpunit.xml
 
+      - name: Run Infection
+        run: INFECTION_ALLOW_XDEBUG=1 XDEBUG_MODE=coverage vendor/bin/infection --threads=max --no-progress --with-uncovered
+
       - name: Upload PHPUnit result report
         if: failure()
         uses: actions/upload-artifact@v4

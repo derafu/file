@@ -24,8 +24,30 @@ final class TempFileTest extends TestCase
 {
     private const PREFIX = 'derafu_file_test_';
 
+    private string $previousDirectory;
+
+    private string $workingDirectory;
+
+    /**
+     * The tests run in a directory of their own: a file that a defect would
+     * create in the current directory is not left in the project.
+     */
+    protected function setUp(): void
+    {
+        $this->previousDirectory = (string) getcwd();
+        $this->workingDirectory = sys_get_temp_dir() . '/derafu_tempfile_cwd_' . bin2hex(random_bytes(8));
+        mkdir($this->workingDirectory);
+        chdir($this->workingDirectory);
+    }
+
     protected function tearDown(): void
     {
+        chdir($this->previousDirectory);
+        foreach (array_diff(scandir($this->workingDirectory) ?: [], ['.', '..']) as $file) {
+            unlink($this->workingDirectory . '/' . $file);
+        }
+        rmdir($this->workingDirectory);
+
         foreach (glob(sys_get_temp_dir() . '/' . self::PREFIX . '*') ?: [] as $file) {
             unlink($file);
         }
@@ -68,6 +90,19 @@ final class TempFileTest extends TestCase
 
         $this->assertSame('written by the callback', $content);
         $this->assertSame([], $this->leftovers());
+    }
+
+    public function testAnEmptyFileWithAnExtensionExistsInTheTemporaryDirectory(): void
+    {
+        $seen = TempFile::with('', static fn (string $path): array => [
+            file_exists($path),
+            file_get_contents($path),
+            realpath(dirname($path)),
+        ], 'xml', self::PREFIX);
+
+        $this->assertSame([true, '', realpath(sys_get_temp_dir())], $seen);
+        $this->assertSame([], $this->leftovers());
+        $this->assertSame([], array_values(array_diff(scandir('.') ?: [], ['.', '..'])));
     }
 
     /**
@@ -129,24 +164,25 @@ final class TempFileTest extends TestCase
     }
 
     /**
-     * @return array<string, array{string}>
+     * @return array<string, array{string, string}>
      */
     public static function invalidExtensions(): array
     {
         return [
-            'with a separator' => ['a/b'],
-            'with a parent directory' => ['../x'],
-            'with a space' => ['x y'],
-            'with a null character' => ["x\0"],
-            'only points' => ['..'],
-            'a point at the end' => ['xml.'],
+            'with a separator' => ['a/b', 'a/b'],
+            'with a parent directory' => ['../x', './x'],
+            'with a space' => ['x y', 'x y'],
+            'with a null character' => ["x\0", "x\0"],
+            'only points' => ['..', '.'],
+            'a point at the end' => ['xml.', 'xml.'],
         ];
     }
 
     #[DataProvider('invalidExtensions')]
-    public function testAnInvalidExtensionIsRefused(string $extension): void
+    public function testAnInvalidExtensionIsRefused(string $extension, string $checked): void
     {
         $this->expectException(TranslatableInvalidArgumentException::class);
+        $this->expectExceptionMessage('The extension "' . $checked . '" is not valid.');
 
         TempFile::with('x', static fn (string $path): string => $path, $extension, self::PREFIX);
     }
